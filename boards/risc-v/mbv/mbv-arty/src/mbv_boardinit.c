@@ -27,7 +27,12 @@
 #include <nuttx/config.h>
 
 #include <sys/mount.h>
+#include <dirent.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <stdio.h>
 #include <syslog.h>
+#include <unistd.h>
 
 #include <nuttx/board.h>
 #include <nuttx/irq.h>
@@ -185,6 +190,73 @@ static void mbv_sd_initialize(struct spi_dev_s *spi)
 #endif /* CONFIG_MMCSD_SPI */
 
 /****************************************************************************
+ * Name: mbv_tmp_populate
+ *
+ * Description:
+ *   Copy the files of /etc/tmp (src/etc/tmp in the baked-in ROMFS) into
+ *   the tmpfs on /tmp, so that the image starts with them there and they
+ *   can be changed.
+ *
+ ****************************************************************************/
+
+#if defined(CONFIG_FS_TMPFS) && defined(CONFIG_ETC_ROMFS)
+static void mbv_tmp_populate(void)
+{
+  static char buf[256];
+  char src[PATH_MAX];
+  char dst[PATH_MAX];
+  struct dirent *de;
+  DIR *dir;
+  ssize_t n;
+  int in;
+  int out;
+
+  dir = opendir(CONFIG_ETC_ROMFSMOUNTPT "/tmp");
+  if (dir == NULL)
+    {
+      return;
+    }
+
+  while ((de = readdir(dir)) != NULL)
+    {
+      if (!DIRENT_ISFILE(de->d_type))
+        {
+          continue;
+        }
+
+      snprintf(src, sizeof(src), CONFIG_ETC_ROMFSMOUNTPT "/tmp/%s",
+               de->d_name);
+      snprintf(dst, sizeof(dst), CONFIG_LIBC_TMPDIR "/%s", de->d_name);
+
+      in = open(src, O_RDONLY);
+      if (in < 0)
+        {
+          continue;
+        }
+
+      out = open(dst, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+      if (out >= 0)
+        {
+          while ((n = read(in, buf, sizeof(buf))) > 0)
+            {
+              write(out, buf, n);
+            }
+
+          close(out);
+        }
+      else
+        {
+          syslog(LOG_ERR, "ERROR: Failed to create %s: %d\n", dst, errno);
+        }
+
+      close(in);
+    }
+
+  closedir(dir);
+}
+#endif
+
+/****************************************************************************
  * Name: mbv_spi_initialize
  *
  * Description:
@@ -263,6 +335,12 @@ void board_late_initialize(void)
       syslog(LOG_ERR, "ERROR: Failed to mount tmpfs on %s: %d\n",
              CONFIG_LIBC_TMPDIR, ret);
     }
+#  ifdef CONFIG_ETC_ROMFS
+  else
+    {
+      mbv_tmp_populate();
+    }
+#  endif
 #endif
 
 #ifdef CONFIG_MBV_SPI0

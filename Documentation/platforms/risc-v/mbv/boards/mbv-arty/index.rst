@@ -131,7 +131,14 @@ nsh-ddr
 
 Full featured NSH with ``ostest``, linked to the DDR at ``0x80000000``.
 A tmpfs is mounted on ``/tmp`` at boot, e.g. for NSH scripts written there
-and run with ``sh /tmp/script.sh``.  On
+and run with ``sh /tmp/script.sh``.  A ROMFS built into the image is
+mounted on ``/etc`` (``CONFIG_ETC_ROMFS``, needs ``genromfs`` and ``xxd`` on
+the build host): ``src/etc/init.d/rcS`` runs before the first prompt, and
+every file of ``src/etc/tmp`` is copied into ``/tmp`` at boot (e.g.
+``sh /tmp/test.sh``).  On QEMU, ``CONFIG_RISCV_SEMIHOSTING_HOSTFS`` gives
+access to a host folder with ``mount -t hostfs -o fs=. /host`` when QEMU
+runs with ``-semihosting-config enable=on,target=native``; there is no
+semihosting on the board, so do not mount it there.  On
 the board it is loaded over JTAG (``xsdb``: ``dow nuttx`` and ``con``), the
 DDR has no content after configuration.
 

@@ -24,6 +24,12 @@ include $(TOPDIR)/Make.defs
 
 CSRCS = mbv_boardinit.c
 
+# /etc: init scripts, and files copied into /tmp at boot (etc/tmp)
+ifeq ($(CONFIG_ETC_ROMFS),y)
+RCSRCS = etc/init.d/rc.sysinit etc/init.d/rcS
+RCRAWS = etc/tmp
+endif
+
 ifeq ($(CONFIG_USERLED),y)
 CSRCS += mbv_userleds.c
 endif
