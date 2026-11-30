@@ -129,7 +129,9 @@ deselected never reach it on the board.
 nsh-ddr
 -------
 
-Full featured NSH with ``ostest``, linked to the DDR at ``0x80000000``.  On
+Full featured NSH with ``ostest``, linked to the DDR at ``0x80000000``.
+A tmpfs is mounted on ``/tmp`` at boot, e.g. for NSH scripts written there
+and run with ``sh /tmp/script.sh``.  On
 the board it is loaded over JTAG (``xsdb``: ``dow nuttx`` and ``con``), the
 DDR has no content after configuration.
 
@@ -139,8 +141,8 @@ netnsh
 ``nsh-ddr`` plus networking on the AXI EthernetLite (ping-pong TX and RX
 buffers, no MDIO: the DP83848J PHY negotiates the link on its own), with
 DHCP, ``ping``, ``nslookup``, ``wget`` and ``telnetd``, and the LEDs and
-buttons with the ``leds`` and ``buttons`` examples.  Loaded over JTAG like
-``nsh-ddr``.
+buttons with the ``leds`` and ``buttons`` examples, and ``/tmp`` like
+``nsh-ddr``.  Loaded over JTAG like ``nsh-ddr``.
 
 Running on QEMU
 ===============

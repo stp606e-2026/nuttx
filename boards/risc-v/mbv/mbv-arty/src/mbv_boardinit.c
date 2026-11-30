@@ -254,6 +254,17 @@ void board_late_initialize(void)
     }
 #endif
 
+#ifdef CONFIG_FS_TMPFS
+  /* A RAM file system for temporary files and NSH scripts */
+
+  ret = nx_mount(NULL, CONFIG_LIBC_TMPDIR, "tmpfs", 0, NULL);
+  if (ret < 0)
+    {
+      syslog(LOG_ERR, "ERROR: Failed to mount tmpfs on %s: %d\n",
+             CONFIG_LIBC_TMPDIR, ret);
+    }
+#endif
+
 #ifdef CONFIG_MBV_SPI0
   mbv_spi_initialize();
 #endif
