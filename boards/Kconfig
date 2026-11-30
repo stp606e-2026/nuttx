@@ -2603,12 +2603,15 @@ config ARCH_BOARD_QEMU_RV_VIRT
 config ARCH_BOARD_MBV_ARTY
 	bool "AMD MicroBlaze V on Digilent Arty A7"
 	depends on ARCH_CHIP_MBV
+	select ARCH_HAVE_LEDS
+	select ARCH_HAVE_BUTTONS
+	select ARCH_HAVE_IRQBUTTONS
 	---help---
 		This is the board configuration for the MicroBlaze V soc_bd
 		design on a Digilent Arty A7-100T (LMB BRAM, DDR3L, AXI INTC,
-		AXI Timer, AXI UART Lite console and AXI Quad SPI with the
-		configuration flash).  On QEMU it runs on the arty-a7-mbv
-		machine.
+		AXI Timer, AXI UART Lite console, AXI Quad SPI with a microSD
+		card, AXI GPIO with the LEDs, buttons and switches, and AXI
+		EthernetLite).  On QEMU it runs on the arty-a7-mbv machine.
 
 config ARCH_BOARD_MBV_QEMU
 	bool "AMD MicroBlaze V on QEMU"

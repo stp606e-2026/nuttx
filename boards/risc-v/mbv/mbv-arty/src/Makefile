@@ -24,4 +24,12 @@ include $(TOPDIR)/Make.defs
 
 CSRCS = mbv_boardinit.c
 
+ifeq ($(CONFIG_USERLED),y)
+CSRCS += mbv_userleds.c
+endif
+
+ifeq ($(CONFIG_ARCH_BUTTONS),y)
+CSRCS += mbv_buttons.c
+endif
+
 include $(TOPDIR)/boards/Board.mk

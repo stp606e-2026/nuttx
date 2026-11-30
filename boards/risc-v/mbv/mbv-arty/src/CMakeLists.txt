@@ -22,6 +22,14 @@
 
 set(SRCS mbv_boardinit.c)
 
+if(CONFIG_USERLED)
+  list(APPEND SRCS mbv_userleds.c)
+endif()
+
+if(CONFIG_ARCH_BUTTONS)
+  list(APPEND SRCS mbv_buttons.c)
+endif()
+
 target_sources(board PRIVATE ${SRCS})
 
 set_property(GLOBAL PROPERTY LD_SCRIPT "${NUTTX_BOARD_DIR}/scripts/ld.script")

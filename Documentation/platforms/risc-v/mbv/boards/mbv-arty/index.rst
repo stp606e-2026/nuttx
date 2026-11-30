@@ -5,10 +5,11 @@ mbv-arty
 .. tags:: arch:risc-v, chip:mbv, vendor:amd
 
 MicroBlaze V in the ``soc_bd`` Vivado block design on a Digilent Arty
-A7-100T (xc7a100tcsg324-1), bitstream v0.2.  The design only has the IPs
-listed below; there is no AXI UART16550, AXI EthernetLite, AXI GPIO or AXI
-IIC, and the AXI Quad SPI drives a microSD card on Pmod JA rather than the
-configuration flash.  On QEMU the board runs on the ``arty-a7-mbv`` machine,
+A7-100T (xc7a100tcsg324-1), bitstream v0.3.  The design only has the IPs
+listed below; there is no AXI UART16550 or AXI IIC, and the AXI Quad SPI
+drives a microSD card on Pmod JA rather than the configuration flash.
+Bitstream v0.3 added the two AXI GPIOs and the AXI EthernetLite to v0.2,
+whose IPs are unchanged.  On QEMU the board runs on the ``arty-a7-mbv`` machine,
 which has the same IPs, the same ISA (rv32imac_zicsr_zifencei, M-mode) and
 resets to the LMB BRAM.
 
@@ -19,9 +20,14 @@ Memory Map and Interrupts
 IP                     Base          INTC in    NuttX
 =====================  ============  =========  ==============================
 LMB BRAM (256 KiB)     0x00000000    \-         Image of ``nsh``, ``sdcard``
-DDR3L (256 MiB)        0x80000000    \-         Image of ``nsh-ddr``
+DDR3L (256 MiB)        0x80000000    \-         Image of ``nsh-ddr``,
+                                                ``netnsh``
+AXI GPIO (LEDs)        0x40000000    \-         ``/dev/userleds``
+AXI GPIO (buttons,     0x40010000    3 (level)  ``/dev/buttons``
+switches)
 AXI UART Lite          0x40600000    1 (edge)   Console, ``/dev/ttyS0``
-AXI INTC (3 inputs)    0x41200000    \-         Output to MEIP
+AXI EthernetLite       0x40e00000    4 (edge)   ``eth0``
+AXI INTC (5 inputs)    0x41200000    \-         Output to MEIP
 AXI Timer              0x41c00000    0 (level)  System tick
 AXI Quad SPI           0x44a00000    2 (edge)   SD card, ``/dev/mmcsd0``
 =====================  ============  =========  ==============================
@@ -29,11 +35,11 @@ AXI Quad SPI           0x44a00000    2 (edge)   SD card, ``/dev/mmcsd0``
 The INTC inputs, the Quad SPI settings (standard mode, 256 byte FIFOs, SCK
 fixed to 5 MHz / 16 = 312.5 kHz) and the clocks come from the block design.
 The hardware handoff (``soc_bd.hwh`` in the XSA) gives the rest: the UART
-Lite and Quad SPI interrupts are rising edges and the AXI Timer interrupt is
-level (``C_KIND_OF_INTR = 0xfffffffe``, so ``CONFIG_MBV_INTC_EDGE_MASK`` is
-``0x6``), and the INTC has IVR, SIE and CIE.  The board checks at build time
-that the UART Lite, Quad SPI and INTC Kconfig values match
-``include/board.h``.
+Lite, Quad SPI and EthernetLite interrupts are rising edges and the AXI
+Timer and GPIO interrupts are level (``C_KIND_OF_INTR = 0xfffffff6``, so
+``CONFIG_MBV_INTC_EDGE_MASK`` is ``0x16``), and the INTC has IVR, SIE and
+CIE.  The board checks at build time that the UART Lite, Quad SPI,
+EthernetLite and INTC Kconfig values match ``include/board.h``.
 
 The MicroBlaze V uses fast interrupts (``C_USE_INTERRUPT = 2``, INTC
 ``C_HAS_FAST = 1``): for every external interrupt the CPU jumps to the
@@ -69,6 +75,20 @@ The ``CONFIG_DEFAULT_SMALL`` configurations enable
 with it is gone when it returns: the relative path handed to a mounted file
 system is then overwritten by the next calls (seen as ``EINVAL`` from FAT
 when creating a file).
+
+LEDs, Buttons and Switches
+==========================
+
+With ``CONFIG_USERLED_LOWER`` the LEDs are ``/dev/userleds``: LEDs 0-3 are
+LD4-LD7 (channel 1 of the LED GPIO) and LEDs 4-15 the RGB LEDs LD0-LD3
+(channel 2), LED ``4 + 3n + c`` being colour ``c`` (0 blue, 1 green, 2
+red) of LD\ *n* (``BOARD_LED_RGB()`` in ``include/board.h``).
+
+With ``CONFIG_INPUT_BUTTONS_LOWER`` the inputs are ``/dev/buttons``:
+buttons 0-3 are BTN0-BTN3 (channel 1 of the button/switch GPIO) and 4-7 the
+slide switches SW0-SW3 (channel 2).  The GPIO interrupt is level and per
+channel; the handler acknowledges IP ISR before the INTC is acknowledged.
+There is no debouncing in hardware.
 
 Configurations
 ==============
@@ -113,11 +133,24 @@ Full featured NSH with ``ostest``, linked to the DDR at ``0x80000000``.  On
 the board it is loaded over JTAG (``xsdb``: ``dow nuttx`` and ``con``), the
 DDR has no content after configuration.
 
+netnsh
+------
+
+``nsh-ddr`` plus networking on the AXI EthernetLite (ping-pong TX and RX
+buffers, no MDIO: the DP83848J PHY negotiates the link on its own), with
+DHCP, ``ping``, ``nslookup``, ``wget`` and ``telnetd``, and the LEDs and
+buttons with the ``leds`` and ``buttons`` examples.  Loaded over JTAG like
+``nsh-ddr``.
+
 Running on QEMU
 ===============
 
-The ``arty-a7-mbv`` machine is added by a QEMU patch (see the project
-repository).  It needs no ``-m``, ``-cpu`` or second ``-serial``.  The BRAM
+The ``arty-a7-mbv`` machine is added by QEMU patches (see the project
+repository), including a model of the AXI GPIO.  It needs no ``-m``,
+``-cpu`` or second ``-serial``; ``-nic user`` connects the EthernetLite.
+The buttons and switches are set from the monitor with ``qom-set
+/machine/gpio-btn-sw input <bits>`` (``input2`` for the switches), the LEDs
+are read with ``qom-get /machine/gpio-led output`` (``output2``).  The BRAM
 images start from the reset vector like on the board; DDR images need
 ``cpu-num=0`` to set the entry point::
 

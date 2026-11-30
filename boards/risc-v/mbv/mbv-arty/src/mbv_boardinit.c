@@ -32,6 +32,8 @@
 #include <nuttx/board.h>
 #include <nuttx/irq.h>
 #include <nuttx/fs/fs.h>
+#include <nuttx/input/buttons.h>
+#include <nuttx/leds/userled.h>
 #include <nuttx/mmcsd.h>
 #include <nuttx/spi/spi.h>
 #include <nuttx/spi/spi_transfer.h>
@@ -59,10 +61,27 @@
 #  error "CONFIG_RAM_START must be the LMB BRAM or the DDR"
 #endif
 
-/* The design has no AXI UART16550 or AXI EthernetLite */
+/* The design has no AXI UART16550 */
 
-#if defined(CONFIG_16550_UART) || defined(CONFIG_MBV_ETHLITE)
-#  error "The Arty A7 design has no AXI UART16550 or AXI EthernetLite"
+#ifdef CONFIG_16550_UART
+#  error "The Arty A7 design has no AXI UART16550"
+#endif
+
+/* AXI EthernetLite (bitstream v0.3): ping-pong TX and RX buffers
+ * (C_TX_PING_PONG, C_RX_PING_PONG)
+ */
+
+#ifdef CONFIG_MBV_ETHLITE
+#  if CONFIG_MBV_ETHLITE_BASE != MBV_ETHLITE_BASE
+#    error "CONFIG_MBV_ETHLITE_BASE does not match the board memory map"
+#  endif
+#  if CONFIG_MBV_ETHLITE_IRQ != MBV_INTC_IN_ETHLITE
+#    error "CONFIG_MBV_ETHLITE_IRQ does not match the AXI INTC wiring"
+#  endif
+#  if !defined(CONFIG_MBV_ETHLITE_TX_PINGPONG) || \
+      !defined(CONFIG_MBV_ETHLITE_RX_PINGPONG)
+#    error "The AXI EthernetLite has ping-pong TX and RX buffers"
+#  endif
 #endif
 
 #ifdef CONFIG_MBV_UARTLITE0
@@ -237,6 +256,22 @@ void board_late_initialize(void)
 
 #ifdef CONFIG_MBV_SPI0
   mbv_spi_initialize();
+#endif
+
+#ifdef CONFIG_USERLED_LOWER
+  ret = userled_lower_initialize("/dev/userleds");
+  if (ret < 0)
+    {
+      syslog(LOG_ERR, "ERROR: Failed to register /dev/userleds: %d\n", ret);
+    }
+#endif
+
+#ifdef CONFIG_INPUT_BUTTONS_LOWER
+  ret = btn_lower_initialize("/dev/buttons");
+  if (ret < 0)
+    {
+      syslog(LOG_ERR, "ERROR: Failed to register /dev/buttons: %d\n", ret);
+    }
 #endif
 }
 #endif
