@@ -38,6 +38,19 @@ config MBV_ISA_F
 
 endmenu # MicroBlaze V ISA extensions
 
+config MBV_ICACHE
+	bool "Instruction cache"
+	default y
+	select ARCH_ICACHE
+	---help---
+		Select this if the core was generated with the instruction cache
+		(C_USE_ICACHE).  Code written to memory and then run from it, as the
+		ELF loader does, must be followed by fence.i, or the core may run
+		stale instructions from the cache.  This provides
+		up_coherent_dcache() for that.  The data cache must be
+		write-through (C_DCACHE_USE_WRITEBACK = 0), as it is in soc_bd:
+		fence.i alone does not write back a data cache.
+
 menu "AXI Interrupt Controller"
 
 config MBV_INTC_BASE
